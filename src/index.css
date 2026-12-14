@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+/* Dark theme: remap the stone scale (used for all neutrals) and fix the few light-only tints. */
+html.dark {
+  color-scheme: dark;
+  --color-stone-50: #0c0a09; --color-stone-100: #1c1917; --color-stone-200: #292524; --color-stone-300: #44403c;
+  --color-stone-400: #78716c; --color-stone-500: #a8a29e; --color-stone-600: #d6d3d1; --color-stone-700: #e7e5e4;
+  --color-stone-800: #f5f5f4; --color-stone-900: #fafaf9; --color-stone-950: #ffffff;
+}
+html.dark .bg-white { background-color: #1c1917; }
+html.dark .bg-rose-50 { background-color: #3b0d1a; }
+html.dark .hover\:bg-rose-100:hover { background-color: #4c0f21; }
+html.dark .text-rose-700, html.dark .text-rose-600 { color: #fb7185; }
+html.dark .bg-emerald-100 { background-color: #064e3b; } html.dark .text-emerald-800 { color: #a7f3d0; }
+html.dark .bg-sky-100 { background-color: #0c4a6e; }     html.dark .text-sky-800 { color: #bae6fd; }
+html.dark .bg-amber-100 { background-color: #78350f; }   html.dark .text-amber-800, html.dark .text-amber-900 { color: #fde68a; }
+html.dark .bg-rose-100 { background-color: #4c0519; }    html.dark .text-rose-800 { color: #fecdd3; }
+html.dark .bg-amber-50 { background-color: #451a03; }    html.dark .border-amber-300 { border-color: #92400e; }
+html.dark .bg-red-50 { background-color: #450a0a; }      html.dark .border-red-200 { border-color: #7f1d1d; } html.dark .text-red-800 { color: #fecaca; }
+html.dark .recharts-text, html.dark .recharts-legend-item-text { fill: #a8a29e !important; color: #d6d3d1 !important; }
+html.dark .recharts-cartesian-grid line { stroke: #44403c; }
+html.dark .recharts-default-tooltip { background-color: #292524 !important; border-color: #44403c !important; }
+
+body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }

@@ -1,0 +1,11 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+*.local
+.vercel
+.supabase
+e2e/*.png
+*.log
+.DS_Store
