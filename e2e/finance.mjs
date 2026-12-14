@@ -90,6 +90,13 @@ await step('deleting a payment recalculates', async () => {
   await P.waitForFunction((n) => document.querySelectorAll('[data-testid=payment-history] li').length === n - 1, before)
 })
 
+await step('loan Edit button opens the form and saves', async () => {
+  await P.getByRole('button', { name: 'Edit loan' }).click()
+  await P.getByLabel(/^Lender/).fill('SBI')
+  await save()
+  await P.getByText('SBI', { exact: false }).first().waitFor()
+})
+
 // ───────── Credit cards ─────────
 await step('add a card (asks statement day and due day)', async () => {
   await P.goto(`${base}/finance?tab=cards`)
@@ -182,6 +189,15 @@ await step('data persists after reload', async () => {
   await P.goto(`${base}/finance?tab=loans`); await P.getByRole('button', { name: 'Open Car loan' }).waitFor()
 })
 
+await step('loan Delete button removes the loan (and its payments)', async () => {
+  await P.goto(`${base}/finance?tab=loans`)
+  await P.getByRole('button', { name: 'Open Car loan' }).click()
+  await P.getByRole('button', { name: 'Delete loan' }).click()
+  await P.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await P.getByRole('button', { name: 'Add loan' }).waitFor()
+  assert.equal(await P.getByRole('button', { name: 'Open Car loan' }).count(), 0)
+})
+
 // ───────── Mobile ─────────
 const M = await session({ width: 390, height: 800 }, await P.context().storageState())
 for (const t of ['loans', 'cards', 'savings', 'monthly']) {
@@ -195,9 +211,7 @@ for (const t of ['loans', 'cards', 'savings', 'monthly']) {
 if (process.env.SHOTS) {
   const { mkdirSync } = await import('node:fs'); mkdirSync(process.env.SHOTS, { recursive: true })
   for (const [name, pg] of [['desktop', P], ['mobile', M]]) {
-    await pg.goto(`${base}/finance?tab=loans`); await pg.getByRole('button', { name: 'Open Car loan' }).click(); await pg.waitForTimeout(500)
-    await pg.screenshot({ path: `${process.env.SHOTS}/${name}-loan.png`, fullPage: true })
-    await pg.goto(`${base}/finance?tab=cards`); await pg.getByRole('button', { name: 'Open HDFC Regalia' }).click(); await pg.waitForTimeout(500)
+        await pg.goto(`${base}/finance?tab=cards`); await pg.getByRole('button', { name: 'Open HDFC Regalia' }).click(); await pg.waitForTimeout(500)
     await pg.screenshot({ path: `${process.env.SHOTS}/${name}-card.png`, fullPage: true })
     await pg.goto(`${base}/finance?tab=monthly`); await pg.waitForTimeout(700)
     await pg.screenshot({ path: `${process.env.SHOTS}/${name}-monthly.png`, fullPage: true })

@@ -175,8 +175,8 @@ function LoanDetail({ fx, loan, res, back, dialogs }: { fx: FinanceHooks; loan: 
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => emiDialogs.openNew()} disabled={res.rows.every((r) => r.status === 'paid')}><Check className="h-4 w-4" /> Record EMI payment</Button>
           <Button variant="soft" onClick={() => prepayDialogs.openNew()} disabled={res.currentPrincipal <= EPS}><Plus className="h-4 w-4" /> Prepay principal</Button>
-          <Button variant="ghost" aria-label="Edit loan" onClick={() => dialogs.openEdit(loan)}><Pencil className="h-4 w-4" /></Button>
-          {loan.owner_id === me && <Button variant="ghost" aria-label="Delete loan" onClick={() => dialogs.askDelete(loan)}><Trash2 className="h-4 w-4" /></Button>}
+          <Button variant="soft" aria-label="Edit loan" className="!min-h-11 !px-4" onClick={() => dialogs.openEdit(loan)}><Pencil className="h-5 w-5" /> Edit</Button>
+          {loan.owner_id === me && <Button variant="danger" aria-label="Delete loan" className="!min-h-11 !px-4" onClick={() => dialogs.askDelete(loan)}><Trash2 className="h-5 w-5" /> Delete</Button>}
         </div>
       </header>
 
@@ -263,7 +263,7 @@ function LoanDetail({ fx, loan, res, back, dialogs }: { fx: FinanceHooks; loan: 
         )}
       </Card>
       <p className="text-xs text-stone-500">How it’s calculated: monthly interest = outstanding principal × annual rate ÷ 12. Each payment first clears interest, the rest reduces principal. Unpaid interest stays owed. A prepayment reduces principal immediately, and interest for the month it falls in is reduced for the days after it. Figures before “tracking began” aren’t known, so interest paid counts payments you recorded.</p>
-      {emiDialogs.dialogs}{prepayDialogs.dialogs}
+      {emiDialogs.dialogs}{prepayDialogs.dialogs}{dialogs.dialogs}
     </div>
   )
 }

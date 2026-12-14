@@ -168,8 +168,8 @@ function CardDetail({ fx, card, res, back, dialogs }: { fx: FinanceHooks; card: 
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => txnDialogs.openNew()}><Plus className="h-4 w-4" /> Add transaction</Button>
           <Button variant="soft" onClick={() => payDialogs.openNew()} disabled={!payNow}><Wallet className="h-4 w-4" /> Pay bill</Button>
-          <Button variant="ghost" aria-label="Edit card" onClick={() => dialogs.openEdit(card)}><Pencil className="h-4 w-4" /></Button>
-          {card.owner_id === me && <Button variant="ghost" aria-label="Delete card" onClick={() => dialogs.askDelete(card)}><Trash2 className="h-4 w-4" /></Button>}
+          <Button variant="soft" aria-label="Edit card" className="!min-h-11 !px-4" onClick={() => dialogs.openEdit(card)}><Pencil className="h-5 w-5" /> Edit</Button>
+          {card.owner_id === me && <Button variant="danger" aria-label="Delete card" className="!min-h-11 !px-4" onClick={() => dialogs.askDelete(card)}><Trash2 className="h-5 w-5" /> Delete</Button>}
         </div>
       </header>
 
@@ -254,7 +254,7 @@ function CardDetail({ fx, card, res, back, dialogs }: { fx: FinanceHooks; card: 
           </ul>
         )}
       </Card>
-      {txnDialogs.dialogs}{payDialogs.dialogs}
+      {txnDialogs.dialogs}{payDialogs.dialogs}{dialogs.dialogs}
     </div>
   )
 }

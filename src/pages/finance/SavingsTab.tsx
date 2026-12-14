@@ -126,8 +126,8 @@ function GoalDetail({ fx, goal, st, back, dialogs }: { fx: FinanceHooks; goal: R
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => dialogsE.openNew()}><Plus className="h-4 w-4" /> Add entry</Button>
-          <Button variant="ghost" aria-label="Edit goal" onClick={() => dialogs.openEdit(goal)}><Pencil className="h-4 w-4" /></Button>
-          {goal.owner_id === me && <Button variant="ghost" aria-label="Delete goal" onClick={() => dialogs.askDelete(goal)}><Trash2 className="h-4 w-4" /></Button>}
+          <Button variant="soft" aria-label="Edit goal" className="!min-h-11 !px-4" onClick={() => dialogs.openEdit(goal)}><Pencil className="h-5 w-5" /> Edit</Button>
+          {goal.owner_id === me && <Button variant="danger" aria-label="Delete goal" className="!min-h-11 !px-4" onClick={() => dialogs.askDelete(goal)}><Trash2 className="h-5 w-5" /> Delete</Button>}
         </div>
       </header>
       {acct && <Notice>This goal sits inside “{String(acct.name)}”, so it is not added to net worth a second time.</Notice>}
@@ -183,7 +183,7 @@ function GoalDetail({ fx, goal, st, back, dialogs }: { fx: FinanceHooks; goal: R
           </ul>
         )}
       </Card>
-      {dialogsE.dialogs}
+      {dialogsE.dialogs}{dialogs.dialogs}
     </div>
   )
 }
