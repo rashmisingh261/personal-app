@@ -13,10 +13,10 @@ If asked for a password, use a Personal Access Token (Settings → Developer set
 
 ## 2. Supabase (free project)
 1. supabase.com → New project (Free plan). Save the database password somewhere safe.
-2. **SQL editor** → run each file in order, one at a time: `supabase/migrations/0001_init.sql`, `0002_allowlist.sql`, `0003_photos.sql`, `0004_wealth_and_sections.sql`.
+2. **SQL editor** → run each file in order, one at a time: `supabase/migrations/0001_init.sql`, `0002_allowlist.sql`, `0003_photos.sql`, `0004_wealth_and_sections.sql`, `0005_grants.sql`.
 3. **Authorize the two people** (SQL editor):
    ```sql
-   insert into public.allowed_emails (email) values ('rashmi-email@example.com'), ('harsh-email@example.com');
+   insert into public.allowed_emails (email) values ('rashmisingh261@outllok.com'), ('shukla18harsh@gmail.com');
    ```
    Use lowercase. Nobody else can create an account, even if they find the site.
 4. Authentication → Sign In / Providers → Email: enabled. Either keep "Confirm email" on (users click the emailed link) or turn it off for simplicity.

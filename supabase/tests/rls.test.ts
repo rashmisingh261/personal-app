@@ -20,7 +20,7 @@ create function storage.foldername(name text) returns text[] language sql as $$
   select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
 grant usage on schema auth, storage, public to anon, authenticated;
 grant all on storage.objects to authenticated;
-alter default privileges in schema public grant all on tables to anon, authenticated;
+-- NOTE: no default table privileges on purpose: newer Supabase projects don't grant them, so 0005_grants.sql must.
 `
 
 let db: PGlite
