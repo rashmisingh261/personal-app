@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Camera, ShieldCheck } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import type { RecordRow } from '../data/types'
 import { useAuth } from '../auth/AuthContext'
-import { inScope, money, num, str, todayIso, type Scope } from '../lib/analytics'
+import { money, num, str, todayIso, type Scope } from '../lib/analytics'
 import { computeWealth, pct } from '../lib/wealth'
 import { useRecords } from '../lib/useRecords'
+import type { FinanceHooks } from '../lib/useFinanceData'
 import { AllocationCard, incomeExpenseByMonth, PALETTE } from '../components/charts'
 import { Button, Card, EmptyState, ErrorState, inputCls, Spinner, useToast } from '../components/ui'
 
@@ -24,21 +24,20 @@ function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: 
   )
 }
 
-export function WealthDashboard({ goTo }: { goTo: (tab: string) => void }) {
+export function WealthDashboard({ goTo, fx }: { goTo: (tab: string) => void; fx: FinanceHooks }) {
   const { session } = useAuth()
   const toast = useToast()
   const me = session!.user.id
   const [scope, setScope] = useState<WScope>('all')
-  const acc = useRecords('accounts'), hold = useRecords('holdings'), liab = useRecords('liabilities'),
-    tx = useRecords('transactions'), snaps = useRecords('net_worth_snapshots')
-  const all = [acc, hold, liab, tx, snaps]
-  const loading = all.some((a) => a.loading)
-  const error = all.find((a) => a.error)?.error
+  const snaps = useRecords('net_worth_snapshots')
+  const loading = fx.loading || snaps.loading
+  const error = fx.error ?? snaps.error
 
-  const w = useMemo(() => {
-    const f = (rows: RecordRow[]) => rows.filter((r) => inScope(r, scope, me))
-    return computeWealth(f(acc.rows), f(hold.rows), f(liab.rows), f(tx.rows))
-  }, [acc.rows, hold.rows, liab.rows, tx.rows, scope, me])
+  const scoped = useMemo(() => fx.scoped(scope, me), [fx, scope, me])
+  const w = useMemo(
+    () => computeWealth(scoped.accounts, scoped.holdings, scoped.liabilities, scoped.transactions, new Date(), scoped.fin),
+    [scoped],
+  )
 
   const history = useMemo(() => {
     const byDate = new Map<string, number>()
@@ -51,8 +50,9 @@ export function WealthDashboard({ goTo }: { goTo: (tab: string) => void }) {
     return pts
   }, [snaps.rows, scope, me])
 
-  const months = useMemo(() => incomeExpenseByMonth(tx.rows.filter((r) => inScope(r, scope, me))), [tx.rows, scope, me])
-  const empty = acc.rows.length + hold.rows.length + liab.rows.length === 0
+  const months = useMemo(() => incomeExpenseByMonth(scoped.transactions), [scoped])
+  const f = scoped.fin
+  const empty = scoped.accounts.length + scoped.holdings.length + scoped.liabilities.length + f.loans.length + f.cards.length + f.goals.length === 0
   const [saving, setSaving] = useState(false)
 
   async function recordSnapshot() {
@@ -72,7 +72,7 @@ export function WealthDashboard({ goTo }: { goTo: (tab: string) => void }) {
   }
 
   if (loading) return <Spinner />
-  if (error) return <ErrorState message={error} onRetry={() => all.forEach((a) => void a.reload())} />
+  if (error) return <ErrorState message={error} onRetry={() => { fx.reload(); void snaps.reload() }} />
 
   const ef = w.emergencyMonths
   return (
@@ -88,7 +88,7 @@ export function WealthDashboard({ goTo }: { goTo: (tab: string) => void }) {
         <EmptyState
           title="No wealth records yet"
           hint="Add your bank accounts, investments and loans to see net worth and allocation. Record each asset once, in exactly one place."
-          action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={() => goTo('accounts')}>Add an account</Button><Button variant="soft" onClick={() => goTo('holdings')}>Add an investment</Button><Button variant="soft" onClick={() => goTo('liabilities')}>Add a loan</Button></div>}
+          action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={() => goTo('accounts')}>Add an account</Button><Button variant="soft" onClick={() => goTo('holdings')}>Add an investment</Button><Button variant="soft" onClick={() => goTo('loans')}>Add a loan</Button></div>}
         />
       ) : (
         <>

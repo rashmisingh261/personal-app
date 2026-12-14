@@ -16,7 +16,7 @@ If asked for a password, use a Personal Access Token (Settings → Developer set
 2. **SQL editor** → run each file in order, one at a time: `supabase/migrations/0001_init.sql`, `0002_allowlist.sql`, `0003_photos.sql`, `0004_wealth_and_sections.sql`, `0005_grants.sql`.
 3. **Authorize the two people** (SQL editor):
    ```sql
-   insert into public.allowed_emails (email) values ('rashmisingh261@outllok.com'), ('shukla18harsh@gmail.com');
+   insert into public.allowed_emails (email) values ('rashmisingh261@outlook.com'), ('shukla18harsh@gmail.com');
    ```
    Use lowercase. Nobody else can create an account, even if they find the site.
 4. Authentication → Sign In / Providers → Email: enabled. Either keep "Confirm email" on (users click the emailed link) or turn it off for simplicity.
@@ -53,3 +53,15 @@ Automated tests cover the SQL in a local Postgres; run this checklist on your li
 * Supabase Free pauses a project after ~1 week of inactivity; opening the dashboard (or the app) and clicking *Restore* resumes it. Data is kept.
 * The Supabase Free plan has no managed backups; export your data occasionally (Table editor → Export CSV).
 * Vercel Hobby limits are far above what two people will use.
+
+## Month-wise finance tracking (migration 0006)
+
+Loans, credit cards and savings goals are tracked month by month. After pulling this version, run
+`supabase/migrations/0006_finance_tracking.sql` once in the Supabase SQL editor (same way as 0001–0005), then reload the app.
+Until it is run the rest of the app works and the new tabs show a short setup notice.
+
+- **Loans**: enter amount, rate, tenure, EMI, first EMI date and due day. Interest/principal for each EMI is calculated from the rate.
+- **Credit cards**: enter the statement day and payment due day. Monthly statements are generated automatically; pay each bill in full or in part.
+- **Savings goals**: log contributions, withdrawals and interest; balances are always calculated from the entries.
+- **Monthly**: income, spending, loan repayments, card bills, savings and liabilities for any month, with comparisons.
+- To avoid double counting, once you add a loan/card in the new tabs, delete the old copy under "Other debts".

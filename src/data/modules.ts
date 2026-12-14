@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import type { Table } from './types'
 
-export type FieldType = 'text' | 'textarea' | 'number' | 'date' | 'select' | 'photo'
+export type FieldType = 'text' | 'textarea' | 'number' | 'date' | 'select' | 'photo' | 'checkbox'
 export interface Field {
   name: string
   label: string
@@ -15,6 +15,14 @@ export interface Field {
   max?: number
   step?: number
   default?: unknown
+  /** small hint under the input */
+  help?: string
+  /** display text for select option values (defaults to a prettified value) */
+  optionLabels?: Record<string, string>
+  /** empty select / date / number is saved as null */
+  nullable?: boolean
+  /** auto-fill from another field until the user edits this one */
+  syncFrom?: { field: string; fn: (value: unknown) => unknown }
   /** how the field renders on the record card */
   display?: 'title' | 'badge' | 'progress' | 'money' | 'long' | 'photo'
 }
@@ -57,7 +65,9 @@ export const MODULES: ModuleDef[] = [
       { name: 'kind', label: 'Type', type: 'select', default: 'expense', options: ['expense', 'income'], display: 'badge' },
       { name: 'amount', label: 'Amount', type: 'number', min: 0, step: 0.01, required: true, display: 'money' },
       { name: 'category', label: 'Category', type: 'select', default: 'Groceries',
-        options: ['Groceries', 'Rent', 'Utilities', 'Dining', 'Transport', 'Fun', 'Health', 'Travel', 'Loan EMI', 'Salary', 'Savings/Investing transfer', 'Other'] },
+        options: ['Salary', 'Additional income', 'Other earnings', 'Rent', 'Groceries', 'Utilities', 'Shopping', 'Food delivery', 'Dining', 'Transport', 'Travel', 'Subscriptions', 'Fun', 'Health',
+          'Other', 'Investment: SIP / mutual fund', 'Investment: stocks', 'Investment: other'],
+        help: 'Loan EMIs, credit-card bills and savings goals are tracked in their own tabs — don’t enter them here, or they would be counted twice. Investment categories count as investing, not spending.' },
       { name: 'occurred_on', label: 'Date', type: 'date', required: true, default: today() },
       { name: 'note', label: 'Note', type: 'text', default: '', display: 'title' },
     ],
@@ -184,8 +194,8 @@ export const MODULES: ModuleDef[] = [
     ],
   },
   {
-    key: 'liabilities', table: 'liabilities', label: 'Loans & cards', singular: 'liability', icon: CreditCard,
-    blurb: 'Loans and credit-card balances you currently owe.',
+    key: 'liabilities', table: 'liabilities', label: 'Other debts', singular: 'debt', icon: CreditCard,
+    blurb: 'Simple one-line debts (e.g. money owed to a friend). Loans with EMIs and credit cards have their own tabs with monthly tracking — add those there instead, so they are not counted twice.',
     filterField: 'kind',
     fields: [
       { name: 'name', label: 'Name', type: 'text', required: true, display: 'title' },

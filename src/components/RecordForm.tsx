@@ -7,7 +7,7 @@ import { prepareImage } from '../lib/image'
 import { Button, inputCls } from './ui'
 
 export function RecordForm({
-  fields, initial, defaults, defaultVisibility = 'private', canChangeVisibility, onSubmit, onCancel, submitLabel,
+  fields, initial, defaults, defaultVisibility = 'private', canChangeVisibility, hideVisibility, onSubmit, onCancel, submitLabel,
 }: {
   fields: Field[]
   initial?: RecordRow
@@ -15,6 +15,8 @@ export function RecordForm({
   defaults?: Values
   defaultVisibility?: Visibility
   canChangeVisibility: boolean
+  /** child records (payments, entries) follow their parent's visibility */
+  hideVisibility?: boolean
   onSubmit: (v: Values) => Promise<void>
   onCancel: () => void
   submitLabel: string
@@ -30,7 +32,16 @@ export function RecordForm({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const set = (name: string, v: unknown) => setValues((s) => ({ ...s, [name]: v }))
+  const [touched, setTouched] = useState<Set<string>>(() => new Set(initial ? fields.map((f) => f.name) : []))
+  const set = (name: string, v: unknown) => {
+    setTouched((t) => new Set(t).add(name))
+    setValues((s) => {
+      const next = { ...s, [name]: v }
+      // auto-fill dependent fields the user hasn't edited yet
+      for (const f of fields) if (f.syncFrom?.field === name && !touched.has(f.name)) next[f.name] = f.syncFrom.fn(v) ?? ''
+      return next
+    })
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -40,7 +51,9 @@ export function RecordForm({
       const raw = values[f.name]
       const empty = raw === '' || raw == null
       if (f.type === 'photo') continue
+      if (f.type === 'checkbox') { out[f.name] = raw === true; continue }
       if (f.required && empty) return setError(`${f.label} is required`)
+      if (empty && f.nullable) { out[f.name] = null; continue }
       if (f.type === 'number') {
         if (empty) { out[f.name] = f.min != null && f.required ? f.min : (f.default ?? null); continue }
         const n = Number(raw)
@@ -78,12 +91,14 @@ export function RecordForm({
     <form onSubmit={submit} className="space-y-3" noValidate>
       {fields.map((f) => (
         <label key={f.name} className="block text-sm">
-          <span className="mb-1 block font-medium text-stone-700">{f.label}{f.required && <span className="text-rose-600"> *</span>}</span>
+          {f.type === 'checkbox' ? (
+            <span className="flex min-h-10 items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={values[f.name] === true} onChange={(e) => set(f.name, e.target.checked)} /><span className="font-medium text-stone-700">{f.label}</span></span>
+          ) : <span className="mb-1 block font-medium text-stone-700">{f.label}{f.required && <span className="text-rose-600"> *</span>}</span>}
           {f.type === 'textarea' ? (
             <textarea className={inputCls} rows={4} value={String(values[f.name] ?? '')} onChange={(e) => set(f.name, e.target.value)} />
           ) : f.type === 'select' ? (
             <select className={inputCls} value={String(values[f.name] ?? '')} onChange={(e) => set(f.name, e.target.value)}>
-              {f.options!.map((o) => <option key={o} value={o}>{pretty(o)}</option>)}
+              {f.options!.map((o) => <option key={o} value={o}>{f.optionLabels?.[o] ?? (o === '' ? '— none —' : pretty(o))}</option>)}
             </select>
           ) : f.type === 'photo' ? (
             <div className="space-y-2">
@@ -98,7 +113,7 @@ export function RecordForm({
               {photoRemoved && <p className="text-xs text-amber-500">The photo will be removed when you save.</p>}
               <p className="text-xs text-stone-500">Stored privately. Resized automatically (max 5&nbsp;MB).</p>
             </div>
-          ) : (
+          ) : f.type === 'checkbox' ? null : (
             <input
               className={inputCls}
               type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
@@ -108,10 +123,11 @@ export function RecordForm({
               onChange={(e) => set(f.name, e.target.value)}
             />
           )}
+          {f.help && <span className="mt-1 block text-xs text-stone-500">{f.help}</span>}
         </label>
       ))}
 
-      <fieldset className="rounded-lg bg-stone-50 p-3 text-sm" disabled={!canChangeVisibility}>
+      {!hideVisibility && <fieldset className="rounded-lg bg-stone-50 p-3 text-sm" disabled={!canChangeVisibility}>
         <legend className="px-1 font-medium text-stone-700">Who can see this?</legend>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {(['private', 'shared'] as const).map((v) => (
@@ -122,7 +138,7 @@ export function RecordForm({
           ))}
         </div>
         {!canChangeVisibility && <p className="mt-1 text-xs text-stone-500">Only the owner can change visibility.</p>}
-      </fieldset>
+      </fieldset>}
 
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       <div className="flex justify-end gap-2 pt-1">

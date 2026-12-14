@@ -119,7 +119,7 @@ await step('delete investment restores net worth', async () => {
 })
 await step('finance tabs: cash & savings, loans, cash flow', async () => {
   await tab(R, 'Cash & savings'); await R.getByRole('heading', { name: 'Joint emergency fund' }).waitFor()
-  await tab(R, 'Loans & cards'); await R.getByRole('heading', { name: 'Home loan' }).waitFor()
+  await tab(R, 'Other debts'); await R.getByRole('heading', { name: 'Home loan' }).waitFor()
   await tab(R, 'Cash flow'); await R.getByText('Spending by category').waitFor()
   assert.equal(await R.getByText('Savings/Investing transfer', { exact: true }).locator('visible=true').count() >= 0, true)
 })

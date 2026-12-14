@@ -236,3 +236,107 @@ describe('wealth tables', () => {
     expect(await q('select * from public.net_worth_snapshots')).toHaveLength(0)
   })
 })
+
+describe('finance tracking: loans, credit cards, savings goals', () => {
+  const sql = {
+    loan: (vis: string) => `insert into public.loans (name, original_amount, interest_rate, tenure_months, emi_amount, emi_start_date, emi_due_day, outstanding_principal, balance_as_of, visibility)
+      values ('Car loan', 800000, 9, 60, 16607, '2026-02-05', 5, 800000, '2026-01-10', '${vis}') returning id`,
+    card: (vis: string) => `insert into public.credit_cards (name, bank, credit_limit, statement_day, payment_due_day, visibility) values ('Card ${vis}', 'Bank', 200000, 15, 5, '${vis}') returning id`,
+    goal: (vis: string) => `insert into public.savings_goals (name, target_amount, initial_balance, visibility) values ('Goal ${vis}', 700000, 200000, '${vis}') returning id`,
+  }
+  let sharedLoan: string, privateLoan: string, sharedCard: string, privateCard: string, sharedGoal: string, privateGoal: string, privAcct: string
+
+  it('owner creates private and shared parents', async () => {
+    await asUser('rashmi')
+    sharedLoan = (await q(sql.loan('shared')))[0].id; privateLoan = (await q(sql.loan('private')))[0].id
+    sharedCard = (await q(sql.card('shared')))[0].id; privateCard = (await q(sql.card('private')))[0].id
+    sharedGoal = (await q(sql.goal('shared')))[0].id; privateGoal = (await q(sql.goal('private')))[0].id
+    privAcct = (await q(`insert into public.accounts (name, balance) values ('Rashmi private acct', 5) returning id`))[0].id
+  })
+  it('parents follow private/shared rules; partner sees only shared; strangers see nothing', async () => {
+    await asUser('harsh')
+    expect((await q('select name from public.loans')).map((r) => r.name)).toHaveLength(1)
+    expect((await q('select visibility from public.credit_cards')).map((r) => r.visibility)).toEqual(['shared'])
+    expect((await q('select visibility from public.savings_goals')).map((r) => r.visibility)).toEqual(['shared'])
+    await asUser('third')
+    for (const t of ['loans', 'credit_cards', 'savings_goals']) expect(await q(`select * from public.${t}`)).toHaveLength(0)
+  })
+  it('loan payments: valid rows work for owner and for partner on a SHARED loan', async () => {
+    await asUser('rashmi')
+    await db.query(`insert into public.loan_payments (loan_id, kind, paid_on, amount, for_due_date) values ($1, 'emi', '2026-02-05', 16607, '2026-02-05')`, [sharedLoan])
+    await db.query(`insert into public.loan_payments (loan_id, kind, paid_on, amount, for_due_date) values ($1, 'emi', '2026-02-05', 16607, '2026-02-05')`, [privateLoan])
+    await asUser('harsh')
+    await db.query(`insert into public.loan_payments (loan_id, kind, paid_on, amount) values ($1, 'prepayment', '2026-03-01', 50000)`, [sharedLoan])
+    await asUser('rashmi')
+    expect(await q(`select * from public.loan_payments where loan_id = $1`, [sharedLoan])).toHaveLength(2) // owner sees partner's entry
+  })
+  it('partner cannot see or add payments on a PRIVATE loan', async () => {
+    await asUser('harsh')
+    expect(await q(`select * from public.loan_payments where loan_id = $1`, [privateLoan])).toHaveLength(0)
+    await expect(db.query(`insert into public.loan_payments (loan_id, kind, paid_on, amount, for_due_date) values ($1, 'emi', '2026-03-05', 1, '2026-03-05')`, [privateLoan])).rejects.toThrow(/row-level security/)
+  })
+  it('rejects invalid loan payments and out-of-range loans', async () => {
+    await asUser('rashmi')
+    await expect(db.query(`insert into public.loan_payments (loan_id, kind, paid_on, amount) values ($1, 'emi', '2026-03-05', 10)`, [sharedLoan])).rejects.toThrow(/check constraint/)            // emi needs due date
+    await expect(db.query(`insert into public.loan_payments (loan_id, kind, paid_on, amount, for_due_date) values ($1, 'prepayment', '2026-03-05', 10, '2026-03-05')`, [sharedLoan])).rejects.toThrow(/check constraint/)
+    await expect(db.query(`insert into public.loan_payments (loan_id, kind, paid_on, amount) values ($1, 'prepayment', '2026-03-05', 0)`, [sharedLoan])).rejects.toThrow(/check constraint/)
+    await expect(db.exec(`insert into public.loans (name, original_amount, tenure_months, emi_amount, emi_start_date, emi_due_day, outstanding_principal, balance_as_of) values ('x', 1, 0, 1, '2026-01-01', 1, 1, '2026-01-01')`)).rejects.toThrow(/check constraint/)
+    await expect(db.exec(`insert into public.loans (name, original_amount, tenure_months, emi_amount, emi_start_date, emi_due_day, outstanding_principal, balance_as_of) values ('x', 1, 12, 1, '2026-01-01', 32, 1, '2026-01-01')`)).rejects.toThrow(/check constraint/)
+  })
+  it('card transactions and payments follow the card; billing month must be the 1st', async () => {
+    await asUser('rashmi')
+    await db.query(`insert into public.card_transactions (card_id, txn_date, amount, statement_month) values ($1, '2026-11-20', 32450, '2026-12-01')`, [sharedCard])
+    await db.query(`insert into public.card_transactions (card_id, txn_date, kind, amount, statement_month) values ($1, '2026-11-25', 'refund', 450, '2026-12-01')`, [sharedCard])
+    await db.query(`insert into public.card_payments (card_id, paid_on, amount, statement_month) values ($1, '2026-12-20', 12000, '2026-12-01')`, [sharedCard])
+    await db.query(`insert into public.card_transactions (card_id, txn_date, amount, statement_month) values ($1, '2026-11-20', 99, '2026-12-01')`, [privateCard])
+    await expect(db.query(`insert into public.card_transactions (card_id, txn_date, amount, statement_month) values ($1, '2026-11-20', 1, '2026-12-05')`, [sharedCard])).rejects.toThrow(/check constraint/)
+    await expect(db.query(`insert into public.card_payments (card_id, paid_on, amount) values ($1, '2026-12-20', -3)`, [sharedCard])).rejects.toThrow(/check constraint/)
+    await asUser('harsh')
+    expect(await q('select * from public.card_transactions')).toHaveLength(2)   // only shared card's
+    expect(await q('select * from public.card_payments')).toHaveLength(1)
+    await expect(db.query(`insert into public.card_transactions (card_id, txn_date, amount, statement_month) values ($1, '2026-11-20', 1, '2026-12-01')`, [privateCard])).rejects.toThrow(/row-level security/)
+  })
+  it('savings: partner can contribute to a shared goal; private goal stays private', async () => {
+    await asUser('harsh')
+    await db.query(`insert into public.savings_entries (goal_id, kind, entry_date, amount) values ($1, 'contribution', '2026-10-31', 15000)`, [sharedGoal])
+    await expect(db.query(`insert into public.savings_entries (goal_id, kind, entry_date, amount) values ($1, 'contribution', '2026-10-31', 1)`, [privateGoal])).rejects.toThrow(/row-level security/)
+    await asUser('rashmi')
+    await db.query(`insert into public.savings_entries (goal_id, kind, entry_date, amount) values ($1, 'interest', '2026-11-30', 120)`, [privateGoal])
+    expect(await q(`select * from public.savings_entries where goal_id = $1`, [sharedGoal])).toHaveLength(1)
+    await asUser('harsh')
+    expect(await q(`select * from public.savings_entries where goal_id = $1`, [privateGoal])).toHaveLength(0)
+  })
+  it('a savings entry cannot reference an account the writer cannot see', async () => {
+    await asUser('harsh')
+    await expect(db.query(`insert into public.savings_entries (goal_id, kind, entry_date, amount, other_account_id) values ($1, 'contribution', '2026-10-31', 5, $2)`, [sharedGoal, privAcct])).rejects.toThrow(/row-level security/)
+    await asUser('rashmi')
+    await db.query(`insert into public.savings_entries (goal_id, kind, entry_date, amount, other_account_id) values ($1, 'contribution', '2026-10-31', 5, $2)`, [sharedGoal, privAcct])
+  })
+  it('child ownership and parent link are immutable; spoofed owner ignored', async () => {
+    await asUser('harsh')
+    const e = (await q(`insert into public.savings_entries (goal_id, kind, entry_date, amount, owner_id) values ($1, 'contribution', '2026-12-01', 7, $2) returning id, owner_id`, [sharedGoal, id.rashmi]))[0]
+    expect(e.owner_id).toBe(id.harsh)
+    await db.query(`update public.savings_entries set goal_id = $2, owner_id = $3, amount = 8 where id = $1`, [e.id, privateGoal, id.rashmi])
+    const row = (await q('select goal_id, owner_id, amount from public.savings_entries where id = $1', [e.id]))[0]
+    expect(row.goal_id).toBe(sharedGoal); expect(row.owner_id).toBe(id.harsh); expect(Number(row.amount)).toBe(8)
+  })
+  it('delete: recorder or parent owner only', async () => {
+    await asUser('harsh')
+    const rashmisEntry = (await q(`select id from public.loan_payments where owner_id = $1 and loan_id = $2 limit 1`, [id.rashmi, sharedLoan]))[0].id
+    expect((await db.query(`delete from public.loan_payments where id = $1`, [rashmisEntry])).affectedRows).toBe(0)
+    const own = (await q(`select id from public.loan_payments where owner_id = $1 limit 1`, [id.harsh]))[0].id
+    expect((await db.query(`delete from public.loan_payments where id = $1`, [own])).affectedRows).toBe(1)
+    await asUser('rashmi')
+    const harshsGoalEntry = (await q(`select id from public.savings_entries where owner_id = $1 limit 1`, [id.harsh]))[0].id
+    expect((await db.query(`delete from public.savings_entries where id = $1`, [harshsGoalEntry])).affectedRows).toBe(1) // parent owner may remove
+  })
+  it('deleting a parent cascades; anon has no access', async () => {
+    await asUser('rashmi')
+    await db.query(`delete from public.credit_cards where id = $1`, [privateCard])
+    await admin()
+    expect(await q(`select * from public.card_transactions where card_id = $1`, [privateCard])).toHaveLength(0)
+    await asAnon()
+    for (const t of ['loans', 'loan_payments', 'credit_cards', 'card_transactions', 'card_payments', 'savings_goals', 'savings_entries'])
+      await expect(db.exec(`select * from public.${t}`)).rejects.toThrow(/permission denied/)
+  })
+})

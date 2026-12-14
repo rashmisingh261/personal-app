@@ -9,3 +9,4 @@ dist
 e2e/*.png
 *.log
 .DS_Store
+*.tsbuildinfo

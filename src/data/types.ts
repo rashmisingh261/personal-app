@@ -4,7 +4,8 @@ export interface BaseRecord {
   id: string
   owner_id: string
   household_id: string
-  visibility: Visibility
+  /** absent on child records (payments, entries): they follow their parent's visibility */
+  visibility?: Visibility
   created_at: string
   updated_at: string
 }
@@ -46,6 +47,13 @@ export const TABLES = [
   'career_items',
   'hobbies',
   'notes',
+  'loans',
+  'loan_payments',
+  'credit_cards',
+  'card_transactions',
+  'card_payments',
+  'savings_goals',
+  'savings_entries',
 ] as const
 export type Table = (typeof TABLES)[number]
 

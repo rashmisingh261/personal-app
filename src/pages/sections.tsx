@@ -6,6 +6,11 @@ import type { RecordRow } from '../data/types'
 import { Tabs, type TabDef } from '../components/ui'
 import { ModulePage } from './ModulePage'
 import { WealthDashboard } from './WealthDashboard'
+import { useFinanceData } from '../lib/useFinanceData'
+import { LoansTab } from './finance/LoansTab'
+import { CardsTab } from './finance/CardsTab'
+import { SavingsTab } from './finance/SavingsTab'
+import { MonthlyTab } from './finance/MonthlyTab'
 
 function Section({ title, blurb, icon, tabs }: { title: string; blurb: string; icon: ReactNode; tabs: TabDef[] }) {
   const [params, setParams] = useSearchParams()
@@ -97,12 +102,18 @@ export const MiscSection = () => (
 
 export function FinanceSection() {
   const [params, setParams] = useSearchParams()
-  const go = (id: string) => setParams({ tab: id }, { replace: true })
+  const fx = useFinanceData()
+  // Tabs edit their own copies of the records, so refresh the shared finance data whenever the tab changes.
+  const go = (id: string) => { fx.reload(); setParams({ tab: id }, { replace: true }) }
   const tabs: TabDef[] = [
-    { id: 'overview', label: 'Overview', node: <WealthDashboard goTo={go} /> },
+    { id: 'overview', label: 'Overview', node: <WealthDashboard goTo={go} fx={fx} /> },
+    { id: 'monthly', label: 'Monthly', node: <MonthlyTab fx={fx} /> },
+    { id: 'loans', label: 'Loans', node: <LoansTab fx={fx} /> },
+    { id: 'cards', label: 'Credit cards', node: <CardsTab fx={fx} /> },
+    { id: 'savings', label: 'Savings goals', node: <SavingsTab fx={fx} /> },
     { id: 'holdings', label: 'Investments', node: mod('holdings', { hideCharts: true }) },
     { id: 'accounts', label: 'Cash & savings', node: mod('accounts', { hideCharts: true }) },
-    { id: 'liabilities', label: 'Loans & cards', node: mod('liabilities', { hideCharts: true }) },
+    { id: 'liabilities', label: 'Other debts', node: mod('liabilities', { hideCharts: true }) },
     { id: 'cashflow', label: 'Cash flow', node: mod('finance') },
   ]
   return (

@@ -5,10 +5,12 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { useAuth } from '../auth/AuthContext'
 import { moduleByKey } from '../data/modules'
 import type { RecordRow, Table } from '../data/types'
-import { checkinsOf, groupSum, inScope, money, num, SCOPES, str, streak, todayIso, type Scope } from '../lib/analytics'
+import { checkinsOf, inScope, money, num, SCOPES, str, streak, todayIso, type Scope } from '../lib/analytics'
 import { MODULE_ROUTE } from '../lib/routes'
 import { useRecords } from '../lib/useRecords'
-import { computeWealth, isTransfer } from '../lib/wealth'
+import { useFinanceData } from '../lib/useFinanceData'
+import { monthlySummary } from '../lib/monthly'
+import { computeWealth } from '../lib/wealth'
 import { AllocationCard, BarCard, incomeExpenseByMonth, PALETTE, PieCard } from '../components/charts'
 import { Card, ErrorState, inputCls, Spinner } from '../components/ui'
 
@@ -32,28 +34,30 @@ export function Dashboard() {
   const { session, nameOf } = useAuth()
   const me = session!.user.id
   const [scope, setScope] = useState<Scope>('all')
-  const goals = useRecords('goals'), tx = useRecords('transactions'), habits = useRecords('habits'), tasks = useRecords('tasks'),
-    trips = useRecords('trips'), journal = useRecords('journal_entries'), accounts = useRecords('accounts'),
-    holdings = useRecords('holdings'), liabilities = useRecords('liabilities'), career = useRecords('career_items'),
+  const fx = useFinanceData()
+  const { accounts, holdings, liabilities, transactions: tx } = fx
+  const goals = useRecords('goals'), habits = useRecords('habits'), tasks = useRecords('tasks'),
+    trips = useRecords('trips'), journal = useRecords('journal_entries'), career = useRecords('career_items'),
     hobbies = useRecords('hobbies'), notes = useRecords('notes'), health = useRecords('health_logs')
-  const all = [goals, tx, habits, tasks, trips, journal, accounts, holdings, liabilities, career, hobbies, notes, health]
-  const loading = all.some((a) => a.loading)
-  const error = all.find((a) => a.error)?.error
+  const all = [goals, habits, tasks, trips, journal, career, hobbies, notes, health]
+  const loading = fx.loading || all.some((a) => a.loading)
+  const error = fx.error ?? all.find((a) => a.error)?.error
 
   const d = useMemo(() => {
-    const f = <T extends { owner_id: string; visibility: 'private' | 'shared' }>(rows: T[]) => rows.filter((r) => inScope(r as never, scope, me))
+    const f = (rows: RecordRow[]) => rows.filter((r) => inScope(r, scope, me))
     const g = f(goals.rows), t = f(tx.rows), tk = f(tasks.rows), h = f(habits.rows), tr = f(trips.rows), j = f(journal.rows)
     const month = todayIso().slice(0, 7)
-    const monthTx = t.filter((r) => str(r.occurred_on).startsWith(month) && !isTransfer(r))
-    const income = monthTx.filter((r) => r.kind === 'income').reduce((s, r) => s + num(r.amount), 0)
-    const expense = monthTx.filter((r) => r.kind === 'expense').reduce((s, r) => s + num(r.amount), 0)
+    const sc = fx.scoped(scope, me)
+    const ms = monthlySummary({ transactions: sc.transactions, accounts: sc.accounts, liabilities: sc.liabilities, fin: sc.fin }, `${month}-01`, todayIso())
+    const income = ms.totals.income
+    const expense = ms.totals.expenses
     const active = g.filter((r) => r.status === 'active')
     const open = tk.filter((r) => r.status !== 'done')
     const overdue = open.filter((r) => r.due_date && str(r.due_date) < todayIso()).length
     const best = h.reduce((m, r) => Math.max(m, streak(checkinsOf(r))), 0)
     const next = tr.filter((r) => r.status !== 'done' && r.start_date && str(r.start_date) >= todayIso()).sort((a, b) => str(a.start_date).localeCompare(str(b.start_date)))[0]
     const moods = [...j].sort((a, b) => str(b.entry_date).localeCompare(str(a.entry_date))).slice(0, 7)
-    const wealth = computeWealth(f(accounts.rows), f(holdings.rows), f(liabilities.rows), t)
+    const wealth = computeWealth(f(accounts.rows), f(holdings.rows), f(liabilities.rows), t, new Date(), sc.fin)
     const rowsByKey: Record<string, RecordRow[]> = {
       goals: goals.rows, finance: tx.rows, health: health.rows, habits: habits.rows, tasks: tasks.rows, travel: trips.rows, journal: journal.rows,
       career: career.rows, hobbies: hobbies.rows, notes: notes.rows, accounts: accounts.rows, holdings: holdings.rows, liabilities: liabilities.rows,
@@ -64,12 +68,12 @@ export function Dashboard() {
       active, avgProgress: active.length ? Math.round(active.reduce((s, r) => s + num(r.progress), 0) / active.length) : 0,
       income, expense, open: open.length, overdue, best, next, wealth,
       mood: moods.length ? (moods.reduce((s, r) => s + num(r.mood), 0) / moods.length).toFixed(1) : '–',
-      spend: groupSum(monthTx.filter((r) => r.kind === 'expense'), (r) => str(r.category), (r) => num(r.amount)),
+      spend: ms.expenses.items.map((i) => ({ name: i.name, value: i.value })),
       months: incomeExpenseByMonth(t),
       goalBars: active.slice(0, 8).map((r) => ({ name: str(r.title), value: num(r.progress) })),
       together,
     }
-  }, [goals.rows, tx.rows, health.rows, habits.rows, tasks.rows, trips.rows, journal.rows, accounts.rows, holdings.rows, liabilities.rows, career.rows, hobbies.rows, notes.rows, scope, me])
+  }, [fx, goals.rows, tx.rows, health.rows, habits.rows, tasks.rows, trips.rows, journal.rows, accounts.rows, holdings.rows, liabilities.rows, career.rows, hobbies.rows, notes.rows, scope, me])
 
   const hasWealth = d.wealth.totalAssets + d.wealth.totalLiabilities > 0
   return (
@@ -84,7 +88,7 @@ export function Dashboard() {
         </select>
       </header>
 
-      {loading ? <Spinner /> : error ? <ErrorState message={error} onRetry={() => all.forEach((a) => void a.reload())} /> : (
+      {loading ? <Spinner /> : error ? <ErrorState message={error} onRetry={() => { fx.reload(); all.forEach((a) => void a.reload()) }} /> : (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7">
             <Stat to="/finance" label="Net worth" value={hasWealth ? money(d.wealth.netWorth) : '—'} sub={hasWealth ? `${money(d.wealth.totalAssets)} assets` : 'add accounts & investments'} />

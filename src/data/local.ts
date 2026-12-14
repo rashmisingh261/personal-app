@@ -38,6 +38,30 @@ function load(): LocalDb {
 }
 const save = (db: LocalDb) => localStorage.setItem(DB_KEY, JSON.stringify(db))
 
+/** Child tables have no visibility of their own: access follows the parent row (mirrors the Postgres policies). */
+const CHILDREN: Partial<Record<Table, { parent: Table; fk: string }>> = {
+  loan_payments: { parent: 'loans', fk: 'loan_id' },
+  card_transactions: { parent: 'credit_cards', fk: 'card_id' },
+  card_payments: { parent: 'credit_cards', fk: 'card_id' },
+  savings_entries: { parent: 'savings_goals', fk: 'goal_id' },
+}
+const parentOf = (db: LocalDb, table: Table, row: Partial<RecordRow>) => {
+  const c = CHILDREN[table]!
+  return (db.tables[c.parent] ?? []).find((r) => r.id === row[c.fk])
+}
+function checkChild(table: Table, v: Values) {
+  const bad = (m: string) => { throw new Error(`violates check constraint: ${m}`) }
+  if (!(Number(v.amount) > 0)) bad('amount must be positive')
+  if (table === 'loan_payments') {
+    if (v.kind === 'emi' && !v.for_due_date) bad('EMI payment needs the due date it pays')
+    if (v.kind === 'prepayment' && v.for_due_date) bad('prepayment has no due date')
+    if (v.kind !== 'emi' && v.kind !== 'prepayment') bad('kind')
+  }
+  if (table === 'savings_entries' && !['contribution', 'withdrawal', 'interest'].includes(String(v.kind))) bad('kind')
+  if (table === 'card_transactions' && !['purchase', 'refund'].includes(String(v.kind))) bad('kind')
+  for (const f of ['statement_month']) if (v[f] != null && v[f] !== '' && !/^\d{4}-\d{2}-01$/.test(String(v[f]))) bad('statement_month must be the 1st')
+}
+
 export function createLocalBackend(): Backend {
   const listeners = new Set<() => void>()
   const notify = () => listeners.forEach((l) => l())
@@ -105,12 +129,22 @@ export function createLocalBackend(): Backend {
     },
     async list(table) {
       const db = load(); const u = mustUser(db)
+      if (CHILDREN[table]) return (db.tables[table] ?? []).filter((r) => { const p = parentOf(db, table, r); return !!p && canRead(p, u.id, u.householdId) })
       return (db.tables[table] ?? []).filter((r) => canRead(r, u.id, u.householdId))
     },
     async insert(table, values) {
       const db = load(); const u = mustUser(db)
       if (!u.householdId) throw new Error('Join or create a household first')
       const now = new Date().toISOString()
+      if (CHILDREN[table]) {
+        const p = parentOf(db, table, values as Partial<RecordRow>)
+        if (!p || !canRead(p, u.id, u.householdId)) throw new Error('new row violates row-level security policy')
+        checkChild(table, values)
+        const entry = { ...values, id: uid(), owner_id: u.id, household_id: u.householdId, created_at: now, updated_at: now } as RecordRow
+        ;(db.tables[table] ??= []).push(entry)
+        save(db)
+        return entry
+      }
       const row = {
         ...values,
         id: uid(), owner_id: u.id, household_id: u.householdId,
@@ -126,6 +160,16 @@ export function createLocalBackend(): Backend {
       const db = load(); const u = mustUser(db)
       const rows = db.tables[table] ?? []
       const i = rows.findIndex((r) => r.id === id)
+      if (CHILDREN[table]) {
+        const p = i >= 0 ? parentOf(db, table, rows[i]) : undefined
+        if (i < 0 || !p || !canRead(p, u.id, u.householdId)) throw new Error('Not found or not allowed')
+        const fk = CHILDREN[table]!.fk
+        const next = { ...rows[i], ...values, id: rows[i].id, owner_id: rows[i].owner_id, household_id: rows[i].household_id, created_at: rows[i].created_at, [fk]: rows[i][fk], updated_at: new Date().toISOString() } as RecordRow
+        checkChild(table, next)
+        rows[i] = next
+        save(db)
+        return next
+      }
       // A row the caller cannot see is indistinguishable from a missing one (like RLS).
       if (i < 0 || !canRead(rows[i], u.id, u.householdId) || !canWrite(rows[i], u.id, u.householdId)) throw new Error('Not found or not allowed')
       rows[i] = applyUpdate(rows[i], values, u.id)
@@ -158,8 +202,16 @@ export function createLocalBackend(): Backend {
       const db = load(); const u = mustUser(db)
       const rows = db.tables[table] ?? []
       const row = rows.find((r) => r.id === id)
+      if (CHILDREN[table]) {
+        const p = row ? parentOf(db, table, row) : undefined
+        if (!row || !p || !canRead(p, u.id, u.householdId) || (row.owner_id !== u.id && p.owner_id !== u.id)) throw new Error('Not found or not allowed')
+        db.tables[table] = rows.filter((r) => r.id !== id)
+        save(db)
+        return
+      }
       if (!row || !canRead(row, u.id, u.householdId) || !canDelete(row, u.id)) throw new Error('Not found or not allowed')
       db.tables[table] = rows.filter((r) => r.id !== id)
+      for (const [child, c] of Object.entries(CHILDREN)) if (c!.parent === table) db.tables[child as Table] = (db.tables[child as Table] ?? []).filter((r) => r[c!.fk] !== id)
       save(db)
     },
   }
