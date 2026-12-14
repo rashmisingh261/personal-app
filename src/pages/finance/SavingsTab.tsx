@@ -176,8 +176,8 @@ function GoalDetail({ fx, goal, st, back, dialogs }: { fx: FinanceHooks; goal: R
                 <span className="min-w-[9rem] flex-1 capitalize">{String(e.kind)}{e.other_account_id ? <span className="normal-case text-stone-400"> · {e.kind === 'withdrawal' ? 'to' : 'from'} {String(fx.accounts.rows.find((a) => a.id === e.other_account_id)?.name ?? 'another account')}</span> : null}{e.note ? <span className="normal-case text-stone-400"> · {String(e.note)}</span> : null}</span>
                 <span className={`font-semibold tabular-nums ${e.kind === 'withdrawal' ? 'text-red-600' : 'text-emerald-600'}`}>{e.kind === 'withdrawal' ? '−' : '+'}{money(Number(e.amount))}</span>
                 <span className="text-xs text-stone-400">{e.owner_id === me ? 'You' : nameOf(String(e.owner_id))}</span>
-                <Button variant="ghost" className="!p-2.5 min-w-10" aria-label="Edit entry" onClick={() => dialogsE.openEdit(e)}><Pencil className="h-4 w-4" /></Button>
-                {(e.owner_id === me || goal.owner_id === me) && <Button variant="ghost" className="!p-2.5 min-w-10 hover:!text-red-600" aria-label="Delete entry" onClick={() => dialogsE.askDelete(e)}><Trash2 className="h-4 w-4" /></Button>}
+                <Button variant="ghost" className="!min-h-11 !min-w-11 !p-3" aria-label="Edit entry" onClick={() => dialogsE.openEdit(e)}><Pencil className="h-4 w-4" /></Button>
+                {(e.owner_id === me || goal.owner_id === me) && <Button variant="ghost" className="!min-h-11 !min-w-11 !p-3 hover:!text-red-600" aria-label="Delete entry" onClick={() => dialogsE.askDelete(e)}><Trash2 className="h-4 w-4" /></Button>}
               </li>
             ))}
           </ul>

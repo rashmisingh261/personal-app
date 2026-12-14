@@ -255,8 +255,8 @@ function LoanDetail({ fx, loan, res, back, dialogs }: { fx: FinanceHooks; loan: 
                 <span className="min-w-[9rem] flex-1">{p.kind === 'emi' ? `EMI for ${dateLabel(String(p.for_due_date))}` : 'Prepayment (extra principal)'}{p.note ? <span className="text-stone-400"> · {String(p.note)}</span> : null}</span>
                 <span className="font-semibold tabular-nums">{money(Number(p.amount))}</span>
                 <span className="text-xs text-stone-400">{p.owner_id === me ? 'You' : nameOf(String(p.owner_id))}</span>
-                <Button variant="ghost" className="!p-2.5 min-w-10" aria-label="Edit payment" onClick={() => (p.kind === 'emi' ? emiDialogs : prepayDialogs).openEdit(p)}><Pencil className="h-4 w-4" /></Button>
-                {(p.owner_id === me || loan.owner_id === me) && <Button variant="ghost" className="!p-2.5 min-w-10 hover:!text-red-600" aria-label="Delete payment" onClick={() => (p.kind === 'emi' ? emiDialogs : prepayDialogs).askDelete(p)}><Trash2 className="h-4 w-4" /></Button>}
+                <Button variant="ghost" className="!min-h-11 !min-w-11 !p-3" aria-label="Edit payment" onClick={() => (p.kind === 'emi' ? emiDialogs : prepayDialogs).openEdit(p)}><Pencil className="h-4 w-4" /></Button>
+                {(p.owner_id === me || loan.owner_id === me) && <Button variant="ghost" className="!min-h-11 !min-w-11 !p-3 hover:!text-red-600" aria-label="Delete payment" onClick={() => (p.kind === 'emi' ? emiDialogs : prepayDialogs).askDelete(p)}><Trash2 className="h-4 w-4" /></Button>}
               </li>
             ))}
           </ul>

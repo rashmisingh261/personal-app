@@ -247,8 +247,8 @@ function CardDetail({ fx, card, res, back, dialogs }: { fx: FinanceHooks; card: 
                 <span className="min-w-[9rem] flex-1">{p.statement_month ? `${monthLabel(String(p.statement_month))} bill` : 'Earlier dues'}</span>
                 <span className="font-semibold tabular-nums">{money(Number(p.amount))}</span>
                 <span className="text-xs text-stone-400">{p.owner_id === me ? 'You' : nameOf(String(p.owner_id))}</span>
-                <Button variant="ghost" className="!p-2.5 min-w-10" aria-label="Edit payment" onClick={() => payDialogs.openEdit({ ...p, statement_month: p.statement_month ?? OPENING })}><Pencil className="h-4 w-4" /></Button>
-                {(p.owner_id === me || card.owner_id === me) && <Button variant="ghost" className="!p-2.5 min-w-10 hover:!text-red-600" aria-label="Delete payment" onClick={() => payDialogs.askDelete(p)}><Trash2 className="h-4 w-4" /></Button>}
+                <Button variant="ghost" className="!min-h-11 !min-w-11 !p-3" aria-label="Edit payment" onClick={() => payDialogs.openEdit({ ...p, statement_month: p.statement_month ?? OPENING })}><Pencil className="h-4 w-4" /></Button>
+                {(p.owner_id === me || card.owner_id === me) && <Button variant="ghost" className="!min-h-11 !min-w-11 !p-3 hover:!text-red-600" aria-label="Delete payment" onClick={() => payDialogs.askDelete(p)}><Trash2 className="h-4 w-4" /></Button>}
               </li>
             ))}
           </ul>
@@ -268,8 +268,8 @@ function TxnList({ rows, me, nameOf, dialogs, owner }: { rows: RecordRow[]; me: 
           <span className="min-w-[9rem] flex-1">{String(t.description || t.category)} <span className="text-xs text-stone-400">· {String(t.category)}</span></span>
           <span className={`font-semibold tabular-nums ${t.kind === 'refund' ? 'text-emerald-600' : ''}`}>{t.kind === 'refund' ? '−' : ''}{money(Number(t.amount))}</span>
           <span className="text-xs text-stone-400">{t.owner_id === me ? 'You' : nameOf(String(t.owner_id))}</span>
-          <Button variant="ghost" className="!p-2.5 min-w-10" aria-label="Edit transaction" onClick={() => dialogs.openEdit(t)}><Pencil className="h-4 w-4" /></Button>
-          {(t.owner_id === me || owner) && <Button variant="ghost" className="!p-2.5 min-w-10 hover:!text-red-600" aria-label="Delete transaction" onClick={() => dialogs.askDelete(t)}><Trash2 className="h-4 w-4" /></Button>}
+          <Button variant="ghost" className="!min-h-11 !min-w-11 !p-3" aria-label="Edit transaction" onClick={() => dialogs.openEdit(t)}><Pencil className="h-4 w-4" /></Button>
+          {(t.owner_id === me || owner) && <Button variant="ghost" className="!min-h-11 !min-w-11 !p-3 hover:!text-red-600" aria-label="Delete transaction" onClick={() => dialogs.askDelete(t)}><Trash2 className="h-4 w-4" /></Button>}
         </li>
       ))}
     </ul>
